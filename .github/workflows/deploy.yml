@@ -1,0 +1,68 @@
+name: Deploy Barber Booking to Digital Ocean
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        run: |
+          cd client
+          npm ci
+
+      - name: Build client
+        run: |
+          cd client
+          npm run build
+        env:
+          CI: false
+          VITE_STRIPE_PUBLISHABLE_KEY: pk_live_51RhCAOBZExW5NuFUZasSlxytk6szR6i4OCLMGQ1QQsfnknLSFYY9qBK1XBUJUIZD1upb5k62u0ZMb26GM4pLU0kv00ZpP1xt8S
+          VITE_BUSINESS_ADDRESS: "Unit 5, 24 Queen Street, Gravesend, DA12 2EE"
+          VITE_BUSINESS_PHONE: "+44 7521 666672"
+          VITE_BUSINESS_EMAIL: "robel@uzziclips.vip"
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.8.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add server to known hosts
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H ${{ secrets.SERVER_IP }} >> ~/.ssh/known_hosts
+
+      - name: Deploy client to server
+        run: |
+          rsync -avz --delete client/dist/ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }}:/var/www/barber-booking/client/dist/
+
+      - name: Pull backend changes and restart
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd /var/www/barber-booking
+            git pull origin main
+            cd backend
+            npm install --production
+            pm2 restart barber-backend
+            pm2 save
+
+      - name: Deployment complete
+        run: echo "Barber Booking deployment completed successfully!"

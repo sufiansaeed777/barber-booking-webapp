@@ -1,0 +1,18 @@
+[Unit]
+Description=Barber Booking Backend Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/mnt/c/Users/Administrator/barber-booking/backend
+ExecStart=/usr/bin/node /mnt/c/Users/Administrator/barber-booking/backend/index.js
+Restart=always
+RestartSec=10
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=barber-backend
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
